@@ -104,6 +104,22 @@
       cursor: pointer;
     }
     button:hover { background: #666; }
+
+    .jolly {
+      background: linear-gradient(45deg, rgba(255,215,0,0.25), rgba(255,255,0,0.15));
+      border: 2px solid gold;
+      box-shadow: 0 0 15px gold, inset 0 0 10px rgba(255,255,0,0.4);
+      border-radius: 6px;
+      position: relative;
+    }
+
+    .jolly::after {
+      content: "⭐";
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -119,15 +135,15 @@
 
 <div class="leaderboard-container">
   <div class="leaderboard-header">
-    <div style="width:30px">Rank</div>
-    <div style="width:90px">Team</div>
-    <div style="width:80px">Game 1</div>
-    <div style="width:80px">Game 2</div>
+    <div style="width:5px">Rank</div>
+    <div style="width:30px">Team</div>
+    <div style="width:100px">Game 1</div>
+    <div style="width:60px">Game 2</div>
     <div style="width:80px">Game 3</div>
     <div style="width:80px">Game 4</div>
-    <div style="width:80px">Game 5</div>
-    <div style="width:5px">Total</div>
-    <div style="width:40px"></div>
+    <div style="width:60px">Game 5</div>
+    <div style="width:0px">Total</div>
+    <div style="width:10px"></div>
   </div>
 
   <div class="board-body">
@@ -140,10 +156,10 @@
 const rowHeight = 60;
 
 let teams = [
-  { name:"Pippo", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
-  { name:"Pluto", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
-  { name:"Topolino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
-  { name:"Paperino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" }
+  { name:"Pippo", scores:[0,0,0,0,0], total:0, lastMove:"⏺️", jollyIndex: 2 },
+  { name:"Pluto", scores:[0,0,0,0,0], total:0, lastMove:"⏺️", jollyIndex: 1 },
+  { name:"Topolino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️", jollyIndex: 0 },
+  { name:"Paperino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️", jollyIndex: 0 }
 ];
 
 const container = document.getElementById("rowsContainer");
@@ -155,7 +171,9 @@ teams.forEach((team,i)=>{
   row.style.top = `${i*rowHeight}px`;
   row.innerHTML = `<div style="width:100px">${team.name}</div>
   ${team.scores.map((s, idx) => `
-    <div style="width:120px; text-align:center">
+    <div 
+      class="${idx === team.jollyIndex ? 'jolly' : ''}" 
+      style="width:120px; text-align:center; padding:4px;">
       <span id="cell-${team.name}-${idx}" style="font-size:24px; font-weight:bold;">${s}</span><br>
       <input id="input-${team.name}-${idx}" type="number" style="width:40px; font-size:6px" placeholder="0">
       <button style="font-size:6px; padding:2px 4px;" onclick="
@@ -179,7 +197,11 @@ function triggerFlash(el, flashClass) {
 
 // ----- LEADERBOARD LOGIC -----
 function calcTotals() {
-  teams.forEach(t => t.total = t.scores.reduce((a,b)=>a+b,0));
+  teams.forEach(t => {
+    t.total = t.scores.reduce((sum, score, idx) => {
+      return sum + (idx === t.jollyIndex ? score * 2 : score);
+    }, 0);
+  });
 }
 
 function render() {
