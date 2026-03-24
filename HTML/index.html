@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Game Show Leaderboard</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: radial-gradient(circle, #1a1a1a, #000);
+      color: white;
+    }
+
+    h1 {
+      font-size: 40px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 10px rgb(97, 250, 255);
+    }
+
+    #timerBox {
+      margin-bottom: 20px;
+    }
+    #timer {
+      font-size: 50px;
+      margin: 10px;
+    }
+
+    /* Leaderboard container */
+    .leaderboard-container {
+      width: 95%;
+      margin: auto;
+      background: #111;
+      border-radius: 12px;
+      box-shadow: 0 0 25px rgba(97, 250, 255);
+      overflow: hidden;
+    }
+
+    .leaderboard-header {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      height: 60px;
+      background: #222;
+      font-weight: bold;
+    }
+
+    .board-body {
+      display: flex;
+      position: relative;
+    }
+
+    /* Fixed rank column */
+    .rank-column {
+      width: 50px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      background: #222;
+      font-weight: bold;
+    }
+    .rank-cell {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid #333;
+    }
+
+    .rows-container {
+      position: relative;
+      flex: 1;
+      height: 240px; /* 4 rows * 60px */
+    }
+
+    .team-row {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      transition: top 2s ease;
+      background: #111;
+      border-bottom: 1px solid #333;
+    }
+
+    .move-up { color: #00ff88; font-weight: bold; }
+    .move-down { color: #ff4d4d; font-weight: bold; }
+    .move-none { color: #ccc; }
+
+    .flash-green { animation: flashGreen 10s; }
+    .flash-red { animation: flashRed 10s; }
+    @keyframes flashGreen { 0% { background-color: rgba(0,255,150,0.6);} 100% { background-color: transparent;} }
+    @keyframes flashRed { 0% { background-color: rgba(255,50,50,0.6);} 100% { background-color: transparent;} }
+
+    button {
+      padding: 3px 6px;
+      margin: 0 1px;
+      border-radius: 4px;
+      border: none;
+      background: #444;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background: #666; }
+  </style>
+</head>
+<body>
+
+<h1>TEST</h1>
+
+<div id="timerBox">
+  <h2 id="timer">30:00</h2>
+  <button onclick="startTimer()">▶️ Start</button>
+  <button onclick="pauseTimer()">⏸ Pause</button>
+  <button onclick="resetTimer()">🔄 Reset</button>
+</div>
+
+<div class="leaderboard-container">
+  <div class="leaderboard-header">
+    <div style="width:30px">Rank</div>
+    <div style="width:90px">Team</div>
+    <div style="width:80px">Game 1</div>
+    <div style="width:80px">Game 2</div>
+    <div style="width:80px">Game 3</div>
+    <div style="width:80px">Game 4</div>
+    <div style="width:80px">Game 5</div>
+    <div style="width:5px">Total</div>
+    <div style="width:40px"></div>
+  </div>
+
+  <div class="board-body">
+    <div class="rank-column" id="rankColumn"></div>
+    <div class="rows-container" id="rowsContainer"></div>
+  </div>
+</div>
+
+<script>
+const rowHeight = 60;
+
+let teams = [
+  { name:"Pippo", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
+  { name:"Pluto", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
+  { name:"Topolino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" },
+  { name:"Paperino", scores:[0,0,0,0,0], total:0, lastMove:"⏺️" }
+];
+
+const container = document.getElementById("rowsContainer");
+
+teams.forEach((team,i)=>{
+  const row = document.createElement("div");
+  row.className = "team-row";
+  row.id = `team-${team.name}`;
+  row.style.top = `${i*rowHeight}px`;
+  row.innerHTML = `<div style="width:100px">${team.name}</div>
+  ${team.scores.map((s, idx) => `
+    <div style="width:120px; text-align:center">
+      <span id="cell-${team.name}-${idx}" style="font-size:24px; font-weight:bold;">${s}</span><br>
+      <input id="input-${team.name}-${idx}" type="number" style="width:40px; font-size:6px" placeholder="0">
+      <button style="font-size:6px; padding:2px 4px;" onclick="
+        const val = parseInt(document.getElementById('input-${team.name}-${idx}').value) || 0;
+        addPointsByName('${team.name}', ${idx}, val);
+        document.getElementById('input-${team.name}-${idx}').value = '';
+      ">Apply</button>
+    </div>
+  `).join('')}
+  <div style="width:60px; font-size:24px; font-weight:bold" id="total-${team.name}">${team.total}</div>
+  <div style="width:40px" id="move-${team.name}" class="move-none">⏺️</div>`;
+  container.appendChild(row);
+});
+
+// ----- FLASH UTILITY -----
+function triggerFlash(el, flashClass) {
+  el.classList.remove("flash-green", "flash-red");
+  void el.offsetWidth; // force reflow
+  el.classList.add(flashClass);
+}
+
+// ----- LEADERBOARD LOGIC -----
+function calcTotals() {
+  teams.forEach(t => t.total = t.scores.reduce((a,b)=>a+b,0));
+}
+
+function render() {
+  calcTotals();
+  const oldPositions = {};
+  teams.forEach((t,i)=>oldPositions[t.name]=i);
+
+  teams.sort((a,b)=>b.total-a.total);
+
+  // Update fixed rank column
+  const rankCol = document.getElementById("rankColumn");
+  rankCol.innerHTML = teams.map((t,i)=>`<div class="rank-cell">${i+1}</div>`).join('');
+
+  // Animate rows
+  teams.forEach((team,newIndex)=>{
+    const row = document.getElementById(`team-${team.name}`);
+    row.style.top = `${newIndex * rowHeight}px`;
+
+    const oldIndex = oldPositions[team.name];
+    const moveEl = document.getElementById(`move-${team.name}`);
+
+    if(oldIndex>newIndex){
+      team.lastMove="⬆";
+      triggerFlash(row, "flash-green");
+      moveEl.className="move-up";
+    }
+    else if(oldIndex<newIndex){
+      team.lastMove="⬇";
+      triggerFlash(row, "flash-red");
+      moveEl.className="move-down";
+    }
+    else{
+      team.lastMove="=";
+      moveEl.className="move-none";
+    }
+
+    moveEl.textContent = team.lastMove;
+
+    // Update scores & totals
+    team.scores.forEach((score,idx)=>{
+      document.getElementById(`cell-${team.name}-${idx}`).textContent = score;
+    });
+    document.getElementById(`total-${team.name}`).textContent = team.total;
+  });
+}
+
+function addPointsByName(teamName, gameIndex, amount) {
+  const teamIndex = teams.findIndex(t => t.name === teamName);
+  if(teamIndex === -1) return;
+
+  teams[teamIndex].scores[gameIndex] += amount;
+
+  render();
+
+  // Flash the individual cell
+  const cell = document.getElementById(`cell-${teamName}-${gameIndex}`);
+  triggerFlash(cell, amount>0?"flash-green":"flash-red");
+}
+
+// Initial render
+render();
+
+/* ----------------- TIMER ----------------- */
+let timeLeft = 1800; // 30 min
+let timerInterval = null;
+
+function updateTimerDisplay(){
+  let minutes = Math.floor(timeLeft/60);
+  let seconds = timeLeft%60;
+  const timerEl = document.getElementById("timer");
+  timerEl.textContent = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+}
+
+function startTimer() {
+  if(timerInterval) return;
+  timerInterval = setInterval(()=>{
+    if(timeLeft>0){ timeLeft--; updateTimerDisplay(); }
+    else{ clearInterval(timerInterval); timerInterval=null; }
+  },1000);
+}
+
+function pauseTimer(){ clearInterval(timerInterval); timerInterval=null; }
+function resetTimer(){ pauseTimer(); timeLeft=1800; updateTimerDisplay(); }
+updateTimerDisplay();
+</script>
+</body>
+</html>
